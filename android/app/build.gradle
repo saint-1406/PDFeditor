@@ -4,8 +4,8 @@ plugins {
 
 // Версия — из app/js/version.js, как у Windows-версии: 1.2.3 → versionCode 10203.
 def versionJs = file('../../app/js/version.js').text
-def versionName = (versionJs =~ /VERSION = '([^']+)'/)[0][1]
-def parts = versionName.tokenize('.').collect { it.replaceAll(/\D.*/, '') as int }
+def appVersion = (versionJs =~ /VERSION = '([^']+)'/)[0][1]
+def parts = appVersion.tokenize('.').collect { it.replaceAll(/\D.*/, '') as int }
 
 // Ключ подписи лежит вне репозитория: CI записывает его из секрета и называет здесь.
 // Без него (форк, локальная проба) APK подписывается отладочным ключом и не обновит релизную версию.
@@ -20,7 +20,7 @@ android {
         minSdk 26
         targetSdk 34
         versionCode parts[0] * 10000 + parts[1] * 100 + parts[2]
-        versionName versionName
+        versionName appVersion
     }
 
     signingConfigs {
