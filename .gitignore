@@ -1,0 +1,15 @@
+# сторонние файлы скачиваются tools/fetch_vendor.py
+app/vendor/
+app/test-*
+dist/
+build/
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/app/src/main/assets/
+*.keystore
+*.p12
+*.jks
+.claude/
+__pycache__/

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#16171c">
+<title>OCTO PDF Editor</title>
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/app.css">
+<script>
+  // тема до отрисовки, чтобы не мигало
+  try { const t = localStorage.getItem('octo.theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+</script>
+<script src="vendor/pdf-lib/pdf-lib.min.js" defer></script>
+<script src="vendor/fontkit/fontkit.umd.min.js" defer></script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header class="appbar">
+  <div class="brand" title="OCTO PDF Editor">
+    <img src="img/icon.svg" alt="" width="28" height="28"><span>OCTO <b>PDF</b></span>
+  </div>
+  <div class="bar-group">
+    <button class="btn primary" id="openBtn" data-icon="open" title="Открыть PDF (Ctrl+O)"><span class="lbl">Открыть</span></button>
+    <button class="btn" id="saveAsBtn" data-icon="save" disabled title="Сохранить как… (Ctrl+S)"><span class="lbl">Сохранить</span></button>
+    <button class="btn icon only-mobile-hide" id="shareBtn" data-icon="share" disabled title="Поделиться" hidden></button>
+    <input type="file" id="fileInput" accept=".pdf,application/pdf" hidden>
+    <input type="file" id="insertInput" accept=".pdf,application/pdf" multiple hidden>
+    <input type="file" id="imageInput" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+  </div>
+  <div class="doc-title" id="docTitle" hidden>
+    <input type="text" id="fileName" spellcheck="false" title="Имя файла при сохранении">
+    <span class="dirty-dot" id="dirtyDot" title="Есть несохранённые изменения"></span>
+  </div>
+  <div class="spacer"></div>
+  <div class="bar-group">
+    <button class="btn icon" id="undoBtn" data-icon="undo" disabled title="Отменить (Ctrl+Z)"></button>
+    <button class="btn icon" id="redoBtn" data-icon="redo" disabled title="Повторить (Ctrl+Y)"></button>
+  </div>
+  <div class="bar-group">
+    <button class="btn icon" id="searchBtn" data-icon="search" disabled title="Поиск по документу (Ctrl+F)"></button>
+    <button class="btn icon" id="themeBtn" data-icon="moon" title="Светлая / тёмная тема"></button>
+    <button class="btn icon" id="helpBtn" data-icon="help" title="Подсказки и горячие клавиши (F1)"></button>
+  </div>
+</header>
+
+<nav class="toolbar" id="toolbar">
+  <div class="tools" id="tools" role="toolbar" aria-label="Инструменты">
+    <button class="tool active" data-tool="select" data-icon="cursor" title="Выбор: правка текста прямо в строке, перемещение объектов (V)"><span class="lbl">Выбор</span></button>
+    <button class="tool" data-tool="text" data-icon="type" title="Текст: исправить строку документа или добавить надпись (T)"><span class="lbl">Текст</span></button>
+    <button class="tool" data-tool="pen" data-icon="pen" title="Перо (P)"><span class="lbl">Перо</span></button>
+    <button class="tool" data-tool="rect" data-icon="square" title="Рамка (R)"><span class="lbl">Рамка</span></button>
+    <button class="tool" data-tool="highlight" data-icon="highlighter" title="Маркер: выделите текст или протяните мышью (H)"><span class="lbl">Маркер</span></button>
+    <button class="tool" data-tool="whiteout" data-icon="eraser" title="Замазка: скрыть фрагмент (W)"><span class="lbl">Замазка</span></button>
+    <button class="tool" data-tool="image" data-icon="image" title="Картинка (I)"><span class="lbl">Картинка</span></button>
+    <button class="tool" data-tool="signature" data-icon="signature" title="Подпись (S)"><span class="lbl">Подпись</span></button>
+  </div>
+  <div class="props" id="props">
+    <label class="prop" title="Цвет"><input type="color" id="color" value="#e11d48"></label>
+    <label class="prop"><span id="sizeLabel">Толщина</span><input type="number" id="size" min="1" max="300" value="3"></label>
+    <button class="btn icon danger" id="deleteBtn" data-icon="trash" disabled title="Удалить выбранный объект (Delete)"></button>
+  </div>
+  <div class="spacer"></div>
+  <div class="pager" id="pager">
+    <button class="btn icon" id="sidebarBtn" data-icon="sidebar" title="Страницы (миниатюры)"></button>
+    <button class="btn icon" id="prevPage" data-icon="chevUp" title="Предыдущая страница (PgUp)" disabled></button>
+    <input type="text" id="pageNum" inputmode="numeric" value="–" disabled aria-label="Номер страницы">
+    <span class="muted" id="pageCount">/ 0</span>
+    <button class="btn icon" id="nextPage" data-icon="chevDown" title="Следующая страница (PgDn)" disabled></button>
+  </div>
+  <div class="zoombox">
+    <button class="btn icon" id="zoomOut" data-icon="minus" title="Уменьшить (Ctrl −)"></button>
+    <select id="zoom" aria-label="Масштаб">
+      <option value="fit-width">По ширине</option>
+      <option value="fit-page">Страница целиком</option>
+      <option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option>
+      <option value="1.25" selected>125%</option><option value="1.5">150%</option><option value="2">200%</option>
+      <option value="3">300%</option><option value="4">400%</option>
+    </select>
+    <button class="btn icon" id="zoomIn" data-icon="plus" title="Увеличить (Ctrl +)"></button>
+  </div>
+</nav>
+
+<div class="searchbar" id="searchbar" hidden>
+  <span data-icon="search" class="muted"></span>
+  <input type="search" id="searchInput" placeholder="Найти в документе…" spellcheck="false">
+  <span class="muted" id="searchInfo"></span>
+  <button class="btn icon" id="searchPrev" data-icon="chevUp" title="Предыдущее (Shift+Enter)"></button>
+  <button class="btn icon" id="searchNext" data-icon="chevDown" title="Следующее (Enter)"></button>
+  <button class="btn icon" id="searchClose" data-icon="x" title="Закрыть (Esc)"></button>
+</div>
+
+<div class="workspace">
+  <aside class="sidebar" id="sidebar" aria-label="Страницы">
+    <div class="sidebar-head">
+      <span>Страницы</span>
+      <div class="spacer"></div>
+      <button class="btn icon sm" id="addBlankBtn" data-icon="filePlus" title="Добавить пустую страницу после текущей"></button>
+      <button class="btn icon sm" id="insertPdfBtn" data-icon="merge" title="Вставить страницы из другого PDF"></button>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
+  </aside>
+  <main id="viewer" data-tool="select" tabindex="-1">
+    <section class="welcome" id="empty">
+      <img src="img/icon.svg" alt="" width="84" height="84" class="welcome-logo">
+      <h1>OCTO PDF Editor</h1>
+      <p class="muted">Правка текста прямо в PDF — тем же шрифтом, что в документе.</p>
+      <button class="btn primary lg" id="welcomeOpen" data-icon="open">Открыть PDF</button>
+      <p class="muted small drop-hint">или перетащите файл в это окно</p>
+      <ul class="features">
+        <li><span data-icon="type"></span>Исправление строк без «заплаток»</li>
+        <li><span data-icon="sidebar"></span>Порядок, поворот и удаление страниц</li>
+        <li><span data-icon="merge"></span>Объединение нескольких PDF</li>
+        <li><span data-icon="signature"></span>Подпись, маркер, рисунки и картинки</li>
+      </ul>
+    </section>
+  </main>
+</div>
+<footer class="statusbar">
+  <span id="status">Откройте PDF, чтобы начать.</span>
+  <span class="spacer"></span>
+  <span class="muted" id="version"></span>
+</footer>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="busy" id="busy" hidden><div class="spinner"></div><span id="busyText">Подождите…</span></div>
+
+<dialog id="askDialog" class="dialog">
+  <form method="dialog">
+    <h2 id="askTitle"></h2>
+    <p id="askText"></p>
+    <div class="dialog-actions">
+      <button class="btn" value="cancel" id="askCancel">Отмена</button>
+      <button class="btn primary" value="ok" id="askOk">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="signDialog" class="dialog wide">
+  <h2>Подпись</h2>
+  <p class="muted small">Распишитесь мышью, пальцем или стилусом. Подпись сохранится на этом устройстве.</p>
+  <div class="saved-signs" id="savedSigns"></div>
+  <canvas id="signPad" width="900" height="300"></canvas>
+  <div class="sign-tools">
+    <label class="prop">Цвет
+      <select id="signColor">
+        <option value="#111827">Чёрный</option><option value="#1e3a8a">Синий</option><option value="#7f1d1d">Красный</option>
+      </select>
+    </label>
+    <label class="prop">Толщина <input type="range" id="signWidth" min="1" max="8" value="3"></label>
+    <div class="spacer"></div>
+    <button class="btn" id="signClear" data-icon="trash">Очистить</button>
+  </div>
+  <div class="dialog-actions">
+    <button class="btn" id="signCancel">Отмена</button>
+    <button class="btn primary" id="signUse">Поставить на страницу</button>
+  </div>
+</dialog>
+
+<dialog id="helpDialog" class="dialog wide">
+  <h2>Как пользоваться</h2>
+  <div class="help-grid">
+    <section>
+      <h3>Правка текста</h3>
+      <p>В режиме <b>Выбор</b> кликните в строку и печатайте: курсор встаёт между буквами. Выделенный текст заменяется набранным, <kbd>Delete</kbd> удаляет его из файла по-настоящему.</p>
+      <p>Инструмент <b>Текст</b> открывает строку целиком с панелью: шрифт, размер, жирный, курсив, цвет. Если в шрифте документа есть нужные буквы, новая строка пишется им же.</p>
+    </section>
+    <section>
+      <h3>Страницы</h3>
+      <p>Панель слева: перетаскивайте миниатюры, чтобы менять порядок. Правый клик или кнопки на миниатюре — повернуть, дублировать, удалить. Кнопки вверху панели добавляют пустую страницу или страницы из другого PDF.</p>
+    </section>
+    <section class="keys">
+      <h3>Клавиши</h3>
+      <dl>
+        <dt><kbd>Ctrl</kbd>+<kbd>O</kbd></dt><dd>Открыть</dd>
+        <dt><kbd>Ctrl</kbd>+<kbd>S</kbd></dt><dd>Сохранить как</dd>
+        <dt><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></dt><dd>Отменить / повторить</dd>
+        <dt><kbd>Ctrl</kbd>+<kbd>F</kbd></dt><dd>Поиск</dd>
+        <dt><kbd>Ctrl</kbd>+колесо, <kbd>Ctrl</kbd>+<kbd>+</kbd>/<kbd>−</kbd></dt><dd>Масштаб</dd>
+        <dt><kbd>PgUp</kbd> / <kbd>PgDn</kbd>, <kbd>Home</kbd> / <kbd>End</kbd></dt><dd>Страницы</dd>
+        <dt><kbd>V</kbd> <kbd>T</kbd> <kbd>P</kbd> <kbd>R</kbd> <kbd>H</kbd> <kbd>W</kbd> <kbd>I</kbd> <kbd>S</kbd></dt><dd>Инструменты</dd>
+        <dt><kbd>Enter</kbd> / <kbd>Esc</kbd></dt><dd>Применить / отменить правку строки</dd>
+      </dl>
+    </section>
+  </div>
+  <div class="dialog-actions">
+    <span class="muted small" id="aboutLine"></span>
+    <div class="spacer"></div>
+    <button class="btn primary" id="helpClose">Понятно</button>
+  </div>
+</dialog>
+
+<div class="ctxmenu" id="ctxmenu" hidden></div>
+</body>
+</html>

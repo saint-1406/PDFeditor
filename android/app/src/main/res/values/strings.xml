@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OCTO PDF</string>
+    <string name="open_with">Edit in OCTO PDF</string>
+    <string name="share">Share PDF</string>
+    <string name="save_failed">Could not save the file</string>
+    <string name="open_failed">Could not open the file</string>
+    <string name="too_big">The file is larger than 200 MB</string>
+</resources>

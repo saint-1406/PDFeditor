@@ -1,0 +1,20 @@
+// OCTO PDF Editor для Android: WebView с той же страницей, что и на компьютере (папка app).
+// Собирается в CI (.github/workflows/release.yml): tools/fetch_vendor.py, копия app → assets/www, gradle assembleRelease.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'OctoPDF'
+include ':app'

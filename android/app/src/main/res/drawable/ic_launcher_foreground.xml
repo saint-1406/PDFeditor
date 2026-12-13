@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Лист с карандашом из app/img/icon.svg (координаты 512×512), вписанный в безопасную зону значка. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.19" android:scaleY="0.19" android:translateX="1.75" android:translateY="4.6">
+        <path android:fillColor="#F6F7FC" android:pathData="M150,96h150l84,84v220a24,24 0,0 1,-24 24H150a24,24 0,0 1,-24 -24V120a24,24 0,0 1,24 -24z" />
+        <path android:fillColor="#C7CDEA" android:pathData="M300,96v60a24,24 0,0 0,24 24h60z" />
+        <path android:fillColor="#B6BFE0" android:pathData="M175,214h132a9,9 0,0 1,0 18h-132a9,9 0,0 1,0 -18z" />
+        <path android:fillColor="#B6BFE0" android:pathData="M175,256h92a9,9 0,0 1,0 18h-92a9,9 0,0 1,0 -18z" />
+        <path android:fillColor="#B6BFE0" android:pathData="M175,298h112a9,9 0,0 1,0 18h-112a9,9 0,0 1,0 -18z" />
+        <path android:fillColor="#FF6B8B" android:pathData="M332,382l92,-92a26,26 0,0 0,-37 -37l-92,92 -14,51z" />
+        <path android:fillColor="#FFD0DA" android:pathData="M281,396l14,-51 37,37z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="10" android:strokeLineCap="round" android:pathData="M387,253l37,37" />
+    </group>
+</vector>

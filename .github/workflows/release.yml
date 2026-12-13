@@ -1,0 +1,186 @@
+# Проверяет редактор в настоящем браузере и собирает то, что входит в релиз: portable-версию для
+# Windows (zip) и приложение для Android (APK). Тег v* публикует их релизом на GitHub, а веб-версию —
+# на GitHub Pages. Остальные запуски оставляют сборки как artifacts.
+name: Build & release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.49.1
+      - run: python -m playwright install --with-deps chromium
+      - run: python tools/fetch_vendor.py
+      - run: python tests/smoke_test.py
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the portable zip
+        shell: pwsh
+        run: ./tools/build_windows.ps1
+      - name: The launcher starts and serves the app
+        shell: pwsh
+        run: |
+          $exe = Get-Item "dist/OCTO PDF Editor/OCTO PDF Editor.exe"
+          $p = Start-Process $exe.FullName -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 30 -and -not $ok; $i++) {
+            Start-Sleep -Seconds 1
+            try {
+              $port = Get-Content "$env:LOCALAPPDATA/OCTO PDF Editor/port.txt" -ErrorAction Stop
+              $info = Invoke-RestMethod "http://127.0.0.1:$port/__octo/info"
+              $page = Invoke-WebRequest "http://127.0.0.1:$port/" -UseBasicParsing
+              $ok = $info.app -eq 'octo-pdf' -and $page.Content -match 'OCTO PDF Editor'
+            } catch { }
+          }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          Get-Process msedge, chrome -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          if (-not $ok) { throw 'the launcher did not serve the app' }
+          "launcher: ok"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.zip
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/fetch_vendor.py
+      - name: The page into the APK
+        run: |
+          rm -rf android/app/src/main/assets/www
+          mkdir -p android/app/src/main/assets
+          cp -r app android/app/src/main/assets/www
+          rm -f android/app/src/main/assets/www/test-*
+          test -f android/app/src/main/assets/www/vendor/pdfjs/pdf.worker.min.mjs
+
+      # Телефон примет APK как обновление, только если versionCode больше установленного:
+      # тег должен совпадать с версией в app/js/version.js.
+      - name: Version
+        id: version
+        run: |
+          version=$(sed -n "s/.*VERSION = '\([^']*\)'.*/\1/p" app/js/version.js)
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "v$version" != "$GITHUB_REF_NAME" ]]; then
+            echo "::error::the tag is $GITHUB_REF_NAME but app/js/version.js says $version"; exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      # Релиз подписывается постоянным ключом из секретов, иначе телефоны откажутся ставить обновление.
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.OCTO_KEYSTORE_B64 }}
+          RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/octo.p12"
+            echo "OCTO_KEYSTORE=$RUNNER_TEMP/octo.p12" >> "$GITHUB_ENV"
+          elif [ "$RELEASE" = "true" ]; then
+            echo "::error::OCTO_KEYSTORE_B64 is not set: a release APK must be signed with the release key"; exit 1
+          else
+            echo "::warning::no release key: this APK is signed with a debug key"
+          fi
+
+      - name: Build the APK
+        env:
+          OCTO_KEYSTORE_PASSWORD: ${{ secrets.OCTO_KEYSTORE_PASSWORD }}
+        run: |
+          gradle -p android assembleRelease --no-daemon --stacktrace
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/OCTO-PDF-Editor-${{ steps.version.outputs.value }}-android.apk"
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/*.apk
+
+  web:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/fetch_vendor.py
+      - run: |
+          mkdir -p out
+          cp -r app out/web
+          rm -f out/web/test-*
+          touch out/web/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out/web
+
+  publish:
+    needs: [windows, android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          pattern: '{windows,android}'
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cd out
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="docs/releases/${GITHUB_REF_NAME}.md"
+          if [ -f "$notes" ]; then flag=(--notes-file "$notes"); else flag=(--generate-notes); fi
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "OCTO PDF Editor $GITHUB_REF_NAME" "${flag[@]}"
+
+  pages:
+    needs: [web, publish]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

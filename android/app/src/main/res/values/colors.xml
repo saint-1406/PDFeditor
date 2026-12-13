@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#16171C</color>
+    <color name="bar">#22242B</color>
+    <color name="icon_start">#5B8CFF</color>
+    <color name="icon_end">#7C3AED</color>
+</resources>

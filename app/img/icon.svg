@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b8cff"/><stop offset="1" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="p" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e6e9f5"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <path d="M150 96h150l84 84v220a24 24 0 0 1-24 24H150a24 24 0 0 1-24-24V120a24 24 0 0 1 24-24z" fill="url(#p)"/>
+  <path d="M300 96v60a24 24 0 0 0 24 24h60z" fill="#c7cdea"/>
+  <rect x="166" y="214" width="150" height="18" rx="9" fill="#b6bfe0"/>
+  <rect x="166" y="256" width="110" height="18" rx="9" fill="#b6bfe0"/>
+  <rect x="166" y="298" width="130" height="18" rx="9" fill="#b6bfe0"/>
+  <path d="M332 382l92-92a26 26 0 0 0-37-37l-92 92-14 51z" fill="#ff6b8b"/>
+  <path d="M387 253l37 37" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+  <path d="M281 396l14-51 37 37z" fill="#ffd0da"/>
+</svg>

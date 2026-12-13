@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OCTO PDF</string>
+    <string name="open_with">Править в OCTO PDF</string>
+    <string name="share">Поделиться PDF</string>
+    <string name="save_failed">Не удалось сохранить файл</string>
+    <string name="open_failed">Не удалось открыть файл</string>
+    <string name="too_big">Файл больше 200 МБ</string>
+</resources>
